@@ -1,0 +1,248 @@
+// Prisma Schema for Dostluk Ormanları
+// PostgreSQL database için
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  password      String
+  userType      UserType
+  isApproved    Boolean  @default(false)
+  
+  // Student fields
+  age           Int?
+  country       String?
+  interests     String[] @default([])
+  learningLanguage String?
+  languageLevel LanguageLevel?
+  nativeLanguage String?
+  grade         String?
+  schoolId      String?
+  school        User?    @relation("SchoolStudents", fields: [schoolId], references: [id])
+  students      User[]   @relation("SchoolStudents")
+  bio           String?
+  profileImage  String?
+  
+  // School fields
+  address       String?
+  phone         String?
+  website       String?
+  description   String?
+  
+  // Relations
+  matchesAsStudent1 Match[] @relation("Student1")
+  matchesAsStudent2 Match[] @relation("Student2")
+  matchesCreated    Match[] @relation("MatchedBy")
+  activitiesCreated Activity[]
+  activitiesParticipated Activity[] @relation("ActivityParticipants")
+  projectsCreated   Project[]
+  messagesSent       Message[] @relation("Sender")
+  messagesReceived   Message[] @relation("Receiver")
+  issuesReported     Issue[] @relation("ReportedBy")
+  issuesAssigned     Issue[] @relation("AssignedTo")
+  projectsModerated  Project[] @relation("ModeratedBy")
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([email])
+  @@index([userType])
+  @@index([schoolId])
+}
+
+model Match {
+  id          String      @id @default(uuid())
+  student1Id String
+  student1   User        @relation("Student1", fields: [student1Id], references: [id], onDelete: Cascade)
+  student2Id String
+  student2   User        @relation("Student2", fields: [student2Id], references: [id], onDelete: Cascade)
+  matchedById String
+  matchedBy  User        @relation("MatchedBy", fields: [matchedById], references: [id])
+  matchType  MatchType   @default(MANUAL)
+  status     MatchStatus @default(PENDING)
+  matchedAt  DateTime    @default(now())
+  notes      String?
+  matchScore Int         @default(0)
+  
+  // Relations
+  projects   Project[]
+  messages   Message[]
+  
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([student1Id])
+  @@index([student2Id])
+  @@index([status])
+}
+
+model Activity {
+  id            String         @id @default(uuid())
+  title         String
+  description   String
+  type          ActivityType
+  date          DateTime
+  location      String
+  createdById   String
+  createdBy     User           @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  participants  User[]         @relation("ActivityParticipants")
+  status        ActivityStatus @default(UPCOMING)
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([createdById])
+  @@index([status])
+  @@index([date])
+}
+
+model Project {
+  id              String        @id @default(uuid())
+  title           String
+  description     String
+  content         String
+  type            ProjectType   @default(BLOG)
+  images          String[]      @default([])
+  videos          String[]      @default([])
+  createdById     String
+  createdBy       User          @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  matchId         String
+  match           Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  status          ProjectStatus @default(PENDING)
+  moderatedById   String?
+  moderatedBy     User?          @relation("ModeratedBy", fields: [moderatedById], references: [id])
+  moderatedAt     DateTime?
+  moderationNotes String?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([createdById])
+  @@index([matchId])
+  @@index([status])
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  senderId String
+  sender    User     @relation("Sender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId String
+  receiver  User     @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  matchId   String
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  subject   String?
+  content   String
+  isRead    Boolean  @default(false)
+  readAt    DateTime?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([senderId])
+  @@index([receiverId])
+  @@index([matchId])
+  @@index([isRead])
+}
+
+model Issue {
+  id          String       @id @default(uuid())
+  reportedById String
+  reportedBy  User         @relation("ReportedBy", fields: [reportedById], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  category    IssueCategory @default(OTHER)
+  status      IssueStatus  @default(OPEN)
+  priority    IssuePriority @default(MEDIUM)
+  assignedToId String?
+  assignedTo  User?         @relation("AssignedTo", fields: [assignedToId], references: [id])
+  resolution  String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([reportedById])
+  @@index([status])
+  @@index([category])
+}
+
+enum UserType {
+  STUDENT
+  SCHOOL
+  ADMIN
+}
+
+enum LanguageLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum MatchType {
+  AUTOMATIC
+  MANUAL
+}
+
+enum MatchStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ActivityType {
+  TREE_PLANTING
+  SOCIAL
+  EDUCATIONAL
+  OTHER
+}
+
+enum ActivityStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectType {
+  BLOG
+  PHOTO
+  VIDEO
+  MIXED
+}
+
+enum ProjectStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum IssueCategory {
+  BUG
+  FEATURE
+  COMPLAINT
+  OTHER
+}
+
+enum IssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum IssuePriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
